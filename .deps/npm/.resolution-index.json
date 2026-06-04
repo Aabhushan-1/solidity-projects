@@ -1,0 +1,47 @@
+{
+  "Task.sol": {
+    "__sources__": {
+      "Task.sol": {
+        "content": "// SPDX-License-Identifier: MIT\r\npragma solidity ^0.8.19;\r\n\r\ncontract Task{\r\n\r\n    function pushNumbers() public pure returns(uint256[10] memory){\r\n        uint256[10] memory numbers;\r\n        uint256 num = 1;\r\n\r\n        for (uint i = 0; i < numbers.length;i++) \r\n        {\r\n            \r\n            numbers[i] = num;\r\n            num++;\r\n        }\r\n\r\n        return numbers;\r\n    }\r\n\r\n    function callAmountTo(address recipient) public payable {\r\n\r\n        (bool success, ) = payable(recipient).call{value:msg.value}(\"\");\r\n        require(success, \"Call failed\");\r\n    }\r\n}",
+        "file": "Task.sol"
+      }
+    }
+  },
+  "FallbackExample.sol": {
+    "__sources__": {
+      "FallbackExample.sol": {
+        "content": "// SPDX-License-Identifier: MIT\r\npragma solidity ^0.8.7;\r\n\r\ncontract FallbackExample {\r\n    uint256 public result;\r\n\r\n    receive() external payable {\r\n        result = 1;\r\n    }\r\n\r\n    fallback() external payable {\r\n        result = 2;\r\n     }\r\n}",
+        "file": "FallbackExample.sol"
+      }
+    }
+  },
+  "MathLibrary.sol": {
+    "__sources__": {
+      "MathLibrary.sol": {
+        "content": "// SPDX-License-Identifier: MIT\r\npragma solidity ^0.8.19;\r\n\r\nlibrary MathLibrary {\r\n\r\n    function sum (uint256 a, uint256 b) internal pure returns(uint256) {\r\n        return a+b;\r\n    }\r\n}",
+        "file": "MathLibrary.sol"
+      }
+    }
+  },
+  "FundMe.sol": {
+    "@chainlink/contracts/src/v0.8/shared/interfaces/AggregatorV3Interface.sol": ".deps/npm/@chainlink/contracts@1.5.0/src/v0.8/shared/interfaces/AggregatorV3Interface.sol",
+    "./PriceConverter.sol": "PriceConverter.sol",
+    "__sources__": {
+      "FundMe.sol": {
+        "content": "// SPDX-License-Identifier: MIT\r\n\r\npragma solidity ^0.8.19;\r\n\r\nimport {AggregatorV3Interface} from \"@chainlink/contracts/src/v0.8/shared/interfaces/AggregatorV3Interface.sol\";\r\nimport {PriceConverter} from \"./PriceConverter.sol\"; \r\n\r\n//txn gas = 962,992 / 942,643 / 919,011\r\n//exe gas = 847,706 = $ 7.57 / 827,401 / 804,713 = $ 7.18\r\n\r\nerror NotOwner();\r\n\r\ncontract FundMe {\r\n    using PriceConverter for uint256;\r\n\r\n    uint256 public constant MINIMUM_USD = 5 * 1e18;\r\n\r\n    address[] public funders;\r\n    mapping(address funder => uint256 amountFunded) public addressToAmountFunded;\r\n\r\n    address public immutable i_owner;\r\n\r\n    constructor() {\r\n        i_owner = msg.sender;\r\n    } \r\n\r\n    function fund() public payable  {\r\n        require(msg.value.getConversionRate() >= MINIMUM_USD, \"didn;t send enough ETH.\");\r\n        funders.push(msg.sender);\r\n        //addressToAmountFunded[msg.sender] = addressToAmountFunded[msg.sender] + msg.value;\r\n        addressToAmountFunded[msg.sender] += msg.value;\r\n    }\r\n\r\n    function getPrice() public view returns(uint256) {\r\n        // Address: 0x694AA1769357215DE4FAC081bf1f309aDC325306\r\n        AggregatorV3Interface priceFeed = AggregatorV3Interface(0x694AA1769357215DE4FAC081bf1f309aDC325306);\r\n        (, int256 answer, , , ) = priceFeed.latestRoundData();\r\n        return uint256(answer * 1e10);\r\n    }\r\n\r\n    function getConversionRate(uint256 ethAmount) public view  returns(uint256) {\r\n        uint256 ethPrice = getPrice();\r\n        uint256 ethAmountInUsd = (ethPrice * ethAmount) / 1e18;\r\n        return ethAmountInUsd;\r\n    }\r\n\r\n    function withdraw() public onlyOwner {\r\n        for (uint256 funderIndex = 0; funderIndex < funders.length; funderIndex++) \r\n        {\r\n            address funder = funders[funderIndex];\r\n            addressToAmountFunded[funder] = 0;\r\n        }\r\n\r\n        funders = new address[](0);\r\n\r\n        //payable(msg.sender).transfer(address(this).balance);\r\n        (bool callSuccess, ) = payable(msg.sender).call{value:address(this).balance}(\"\");\r\n        require(callSuccess, \"Call Failed\");\r\n\r\n    }\r\n\r\n    modifier onlyOwner() {\r\n        // require(msg.sender == i_owner, \"Must Be Owner!\");\r\n        if(msg.sender != i_owner) {revert NotOwner();}\r\n        _;\r\n    }\r\n\r\n    function getOwner() public view returns(address) {\r\n        return i_owner;\r\n    }\r\n\r\n    receive() external payable {\r\n        fund();\r\n    }\r\n\r\n    fallback() external payable {\r\n        fund();\r\n    }\r\n\r\n}",
+        "file": "FundMe.sol"
+      },
+      "@chainlink/contracts/src/v0.8/shared/interfaces/AggregatorV3Interface.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.0;\n\n// solhint-disable-next-line interface-starts-with-i\ninterface AggregatorV3Interface {\n  function decimals() external view returns (uint8);\n\n  function description() external view returns (string memory);\n\n  function version() external view returns (uint256);\n\n  function getRoundData(\n    uint80 _roundId\n  ) external view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound);\n\n  function latestRoundData()\n    external\n    view\n    returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound);\n}\n",
+        "file": "@chainlink/contracts@1.5.0/src/v0.8/shared/interfaces/AggregatorV3Interface.sol"
+      },
+      "PriceConverter.sol": {
+        "content": "// SPDX-License-Identifier: MIT\r\npragma solidity ^0.8.19;\r\n\r\nimport {AggregatorV3Interface} from \"@chainlink/contracts/src/v0.8/shared/interfaces/AggregatorV3Interface.sol\";\r\n\r\nlibrary PriceConverter {\r\n\r\n    function getPrice() internal view returns(uint256) {\r\n        // Address: 0x694AA1769357215DE4FAC081bf1f309aDC325306\r\n        AggregatorV3Interface priceFeed = AggregatorV3Interface(0x694AA1769357215DE4FAC081bf1f309aDC325306);\r\n        (, int256 answer, , , ) = priceFeed.latestRoundData();\r\n        return uint256(answer * 1e10);\r\n    }\r\n\r\n    function getConversionRate(uint256 ethAmount) internal view  returns(uint256) {\r\n        uint256 ethPrice = getPrice();\r\n        uint256 ethAmountInUsd = (ethPrice * ethAmount) / 1e18;\r\n        return ethAmountInUsd;\r\n    }\r\n}",
+        "file": "PriceConverter.sol"
+      }
+    }
+  },
+  "PriceConverter.sol": {
+    "@chainlink/contracts/src/v0.8/shared/interfaces/AggregatorV3Interface.sol": ".deps/npm/@chainlink/contracts@1.5.0/src/v0.8/shared/interfaces/AggregatorV3Interface.sol"
+  }
+}
